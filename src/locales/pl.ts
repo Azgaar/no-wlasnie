@@ -51,5 +51,6 @@ export const pl: Dictionary = {
       "Następną rundę zaczyna osoba z najmniejszą liczbą punktów. Po 3 rundach wygrywa najwięcej punktów."
     ]
   },
+  share: { action: "Zaproś graczy", title: "Dołącz do gry", hint: "Pozostali gracze skanują ten kod, żeby otworzyć grę na swoich telefonach." },
   options: { action: "Opcje", color: "Kolor", sound: "Dźwięk", on: "Wł.", off: "Wył.", close: "Gotowe" }
 };

@@ -18,6 +18,7 @@ export interface Dictionary {
   result: Record<"title" | "again", string>;
   newGame: Record<"action" | "confirm" | "hint" | "cancel", string>;
   rules: Record<"action" | "title" | "close", string> & { steps: string[] };
+  share: Record<"action" | "title" | "hint", string>;
   options: Record<"action" | "color" | "sound" | "on" | "off" | "close", string>;
 }
 
@@ -70,5 +71,6 @@ export const en: Dictionary = {
       "The player with the fewest points starts the next round. The most points after 3 rounds win."
     ]
   },
+  share: { action: "Invite players", title: "Join the game", hint: "Other players scan this code to open the game on their phones." },
   options: { action: "Options", color: "Color", sound: "Sound", on: "On", off: "Off", close: "Done" }
 };
