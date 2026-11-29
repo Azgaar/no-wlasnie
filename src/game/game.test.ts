@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type Action, type Cell, type Game, getDuplicates, getScore, isAllMarked, isUntouched, type Mark,
-  newGame, nextMark, reduce, restoreGame, ROUNDS
+  MAX_LENGTH, newGame, nextMark, reduce, restoreGame, ROUNDS
 } from "./game";
 
 const run = (game: Game, ...actions: Action[]) => actions.reduce(reduce, game);
@@ -53,13 +53,20 @@ describe("writing", () => {
     expect(game.cells[0]!.mark).toBe("match");
     expect(game.cells[1]!.mark).toBeNull();
   });
+
+  it("cuts an answer to the limit, without splitting a character", () => {
+    const long = "a".repeat(MAX_LENGTH + 5);
+    expect(run(newGame(), write(0, long)).cells[0]!.text).toBe("a".repeat(MAX_LENGTH));
+    const emoji = `${"a".repeat(MAX_LENGTH - 1)}😀😀`;
+    expect(run(newGame(), write(0, emoji)).cells[0]!.text).toBe(`${"a".repeat(MAX_LENGTH - 1)}😀`);
+  });
 });
 
 describe("marking", () => {
   it("works only in its phase and only on written answers", () => {
     const mark: Action = { type: "mark", cell: 0, mark: "match" };
     expect(run(newGame(), write(0, "a"), mark).cells[0]!.mark).toBeNull();
-    expect(run(newGame(), { type: "phase", phase: "mark" }, mark).cells[0]!.mark).toBe("miss");
+    expect(run(newGame(), { type: "phase", phase: "mark" }, mark).cells[0]!.mark).toBeNull();
     const marked = run(newGame(), write(0, "a"), { type: "phase", phase: "mark" }, mark);
     expect(marked.cells[0]!.mark).toBe("match");
     // With empty boxes a player cannot end the round early.
@@ -67,6 +74,7 @@ describe("marking", () => {
     expect(isAllMarked({ ...marked, cells: board("mmm xxx ppp") })).toBe(true);
     expect(run(marked, { type: "mark", cell: 0, mark: null }).cells[0]!.mark).toBeNull();
     expect(run(marked, write(1, "late")).cells[1]!.text).toBe("");
+    expect(run(marked, { type: "phase", phase: "write" }, write(1, "late")).cells[1]!.text).toBe("late");
   });
 });
 
@@ -79,16 +87,21 @@ it("taps go through the marks and back to none", () => {
 describe("empty boxes", () => {
   const compared = run(newGame(), write(0, "a"), { type: "phase", phase: "mark" });
 
-  it("are misses once the answers are compared", () => {
-    expect(compared.cells.map(c => c.mark)).toEqual([null, ...Array(8).fill("miss")]);
+  it("get no mark and score nothing once the answers are compared", () => {
+    expect(compared.cells.every(c => c.mark === null)).toBe(true);
     expect(getScore(compared.cells).total).toBe(0);
+    expect(run(compared, { type: "mark", cell: 1, mark: "pair" })).toBe(compared);
   });
 
-  it("cannot be marked or written any more", () => {
-    expect(run(compared, { type: "mark", cell: 1, mark: "pair" })).toBe(compared);
-    const edited = run(compared, { type: "phase", phase: "write" }, write(1, "late"), write(0, "fixed"));
-    expect(edited.cells[1]).toEqual({ text: "", mark: "miss" });
-    expect(edited.cells[0]!.text).toBe("fixed");
+  it("can be written later, and then marked", () => {
+    const edited = run(compared, { type: "phase", phase: "write" }, write(1, "late"), { type: "phase", phase: "mark" },
+      { type: "mark", cell: 1, mark: "pair" });
+    expect(edited.cells[1]).toEqual({ text: "late", mark: "pair" });
+  });
+
+  it("lose the miss of an older version when restored", () => {
+    const saved = { ...compared, cells: compared.cells.map(c => (c.text ? c : { ...c, mark: "miss" })) };
+    expect(restoreGame(saved).cells.slice(1).every(c => c.mark === null)).toBe(true);
   });
 
   it("stay open when an answer is only being rewritten", () => {

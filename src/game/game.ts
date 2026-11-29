@@ -1,5 +1,7 @@
 export const ROUNDS = 3;
 export const CELLS = 9;
+/** Characters in an answer: the longest that still fits a box on a small phone in three lines. */
+export const MAX_LENGTH = 20;
 /** Bonus for each row, top to bottom, and each column, left to right. The center is the hot spot. */
 export const ROW_BONUS = [2, 3, 1] as const;
 export const COLUMN_BONUS = [1, 3, 2] as const;
@@ -44,9 +46,6 @@ export const newGame = (): Game => ({ round: 1, phase: "write", cells: emptyCell
 
 export const isFilled = (cell: Cell): boolean => cell.text.trim() !== "";
 
-/** An empty box is a miss once the answers are compared: nobody writes after hearing the others. */
-export const isLocked = (cell: Cell): boolean => !isFilled(cell) && cell.mark === "miss";
-
 export const isUntouched = (game: Game): boolean => game.round === 1 && !game.cells.some(isFilled);
 
 /** All 9 answers are written and marked, so the player ends the round for the table. */
@@ -81,9 +80,13 @@ export function getScore(cells: Cell[]): Score {
   return { matches, pairs, bonus, total: matches * POINTS.match + pairs * POINTS.pair + bonus, rows, columns };
 }
 
-function write(cells: Cell[], index: number, text: string): Cell[] {
+/** Phone keyboards with suggestions can type past the limit of the field. */
+const limit = (text: string): string => [...text].slice(0, MAX_LENGTH).join("");
+
+function write(cells: Cell[], index: number, input: string): Cell[] {
+  const text = limit(input);
   return cells.map((cell, i) => {
-    if (i !== index || isLocked(cell)) return cell;
+    if (i !== index) return cell;
     // A changed answer must be checked again.
     const mark = normalize(text) === normalize(cell.text) ? cell.mark : null;
     return { text, mark };
@@ -99,14 +102,9 @@ export function reduce(game: Game, action: Action): Game {
       if (game.phase !== "mark" || !target || !isFilled(target)) return game;
       return { ...game, cells: game.cells.map((c, i) => (i === action.cell ? { ...c, mark: action.mark } : c)) };
     }
-    case "phase": {
-      if (game.phase === "final") return game;
-      const cells =
-        game.phase === "write"
-          ? game.cells.map((c): Cell => (isFilled(c) ? c : { ...c, mark: "miss" }))
-          : game.cells;
-      return { ...game, phase: action.phase, cells };
-    }
+    case "phase":
+      // An empty box stays open: it scores nothing, and it can be written later.
+      return game.phase === "final" ? game : { ...game, phase: action.phase };
     case "next": {
       if (game.phase !== "score") return game;
       const totals = [...game.totals, getScore(game.cells).total];
@@ -145,5 +143,6 @@ export function restoreGame(saved: unknown): Game {
     Array.isArray(game.totals) &&
     game.totals.length === (game.phase === "final" ? ROUNDS : game.round - 1) &&
     game.totals.every(total => isInteger(total, 0, 99));
-  return valid ? game : newGame();
+  // Older versions marked empty boxes as misses and locked them.
+  return valid ? { ...game, cells: game.cells.map(c => (isFilled(c) ? c : { ...c, mark: null })) } : newGame();
 }

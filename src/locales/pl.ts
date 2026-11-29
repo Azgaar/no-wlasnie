@@ -43,7 +43,7 @@ export const pl: Dictionary = {
       "Jedna osoba losuje temat i czyta go na głos. Każdy w tajemnicy wpisuje 3 odpowiedzi w dowolne wolne pola. Po 3 tematach wszystkie 9 pól jest pełnych. Losuje się dwoma dotknięciami, a strzałki zmieniają temat.",
       "Odpowiedź to jedno lub dwa słowa. Nazwy własne mogą być dłuższe. Nie wpisuj dwa razy tego samego, nawet do innego tematu.",
       "Po kolei czytacie na głos po jednej swojej odpowiedzi, której jeszcze nie było. Kto też ją ma, do dowolnego tematu, podnosi rękę i jej dotyka.",
-      "Mają ją co najmniej dwie inne osoby: zgoda. Ma ją dokładnie jedna: razem wołacie „No właśnie!” i oznaczacie parę. Nikt jej nie ma: pudło. Puste pole to też pudło i nie można go już wypełnić.",
+      "Mają ją co najmniej dwie inne osoby: zgoda. Ma ją dokładnie jedna: razem wołacie „No właśnie!” i oznaczacie parę. Nikt jej nie ma: pudło. Puste pole nie daje punktów, ale można je wypełnić później.",
       "Dotknij swojej odpowiedzi: raz to zgoda, dwa razy para, trzy razy pudło. Czwarte dotknięcie usuwa znak.",
       "Runda kończy się od razu, gdy ktoś oznaczy wszystkie 9 odpowiedzi: „To już wszystko!”. Nieoznaczone odpowiedzi nic nie dają.",
       "Zgoda daje 1 punkt, a para 3. Rząd lub kolumna z samych zgód i par daje jeszcze premię.",

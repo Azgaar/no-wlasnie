@@ -63,7 +63,7 @@ export const en: Dictionary = {
       "One player draws a topic and reads it aloud. Everyone secretly writes 3 answers in any free boxes. Do this with 3 topics, so that all 9 boxes are full. Tap twice to draw, and use the arrows for another topic.",
       "An answer has one or two words. Names can be longer. Do not write the same answer twice, even for another topic.",
       "Take turns reading aloud one of your answers that has not been read yet. Everyone who wrote it, for any topic, raises a hand and taps it.",
-      "Two or more other players have it: a match. Exactly one has it: shout “No właśnie!” together and mark a pair. Nobody has it: a miss. A box left empty is a miss too, and nothing can be written in it later.",
+      "Two or more other players have it: a match. Exactly one has it: shout “No właśnie!” together and mark a pair. Nobody has it: a miss. An empty box scores nothing, and it can still be filled later.",
       "Tap your answer: once for a match, twice for a pair, three times for a miss. A fourth tap clears it.",
       "The round ends at once when someone has marked all 9 answers: “I’m done!” Answers without a mark score nothing.",
       "A match gives 1 point and a pair gives 3. A row or column made only of matches and pairs also gives its bonus.",

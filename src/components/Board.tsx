@@ -1,5 +1,7 @@
 import { type CSSProperties, type KeyboardEvent, useRef } from "react";
-import { type Cell, COLUMN_BONUS, getDuplicates, getScore, isFilled, isLocked, type Phase, ROW_BONUS } from "../game/game";
+import {
+  type Cell, COLUMN_BONUS, getDuplicates, getScore, isFilled, MAX_LENGTH, type Phase, ROW_BONUS
+} from "../game/game";
 import { useLocale } from "../locales";
 
 interface Props {
@@ -19,8 +21,7 @@ export const MARK_STYLE = {
 const CELL = "chunky relative flex min-h-0 min-w-0 items-center justify-center overflow-hidden px-1 pt-2";
 // The same text in a field and in a button: nothing moves between writing and marking.
 // 16px: iOS zooms the page when a smaller field gets focus.
-const TEXT = "w-full text-center text-xl max-[359px]:text-base leading-tight font-semibold tracking-tighter hyphens-auto whitespace-pre-wrap wrap-anywhere";
-const MAX_LENGTH = 30;
+const TEXT = "w-full text-center text-xl max-[359px]:text-base short:text-lg leading-tight font-semibold tracking-tighter hyphens-auto whitespace-pre-wrap wrap-anywhere";
 
 const place = (cell: number): CSSProperties => ({ gridRow: Math.floor(cell / 3) + 1, gridColumn: (cell % 3) + 1 });
 
@@ -45,15 +46,13 @@ export function Board({ cells, phase, onTap, onWrite }: Props) {
     <div ref={ref} className="grid h-full grid-cols-3 grid-rows-3 gap-x-2 gap-y-2.5">
       {cells.map((cell, i) => {
         const label = t.board.box(i + 1);
-        const locked = isLocked(cell);
         if (phase === "write") {
           return (
             <label
               key={i}
               style={place(i)}
-              className={`${CELL} ${locked ? "" : "cursor-text"} ${locked || duplicates.has(i) ? "bg-miss text-paper" : "bg-paper text-ink"}`}
+              className={`${CELL} cursor-text ${duplicates.has(i) ? "bg-miss text-paper" : "bg-paper text-ink"}`}
             >
-              {locked && <MarkSign sign={MARK_STYLE.miss.sign} />}
               <span className="grid w-full">
                 {/* Gives the field the height of its text. */}
                 <span aria-hidden className={`${TEXT} invisible [grid-area:1/1]`}>{`${cell.text}​`}</span>
@@ -61,7 +60,6 @@ export function Board({ cells, phase, onTap, onWrite }: Props) {
                   aria-label={label}
                   aria-invalid={duplicates.has(i)}
                   value={cell.text}
-                  disabled={locked}
                   rows={1}
                   maxLength={MAX_LENGTH}
                   enterKeyHint="next"

@@ -34,9 +34,12 @@ Words with the same meaning match. A general and a specific word do not. The tab
 - Each phone shuffles the topics and repeats none until all were shown. Two phones can draw the same topic: skip it.
 - A topic is drawn with two taps, so a stray tap draws nothing. The arrows change it, and the eye hides it: the
   next draw shows it again.
-- Comparing turns empty boxes into misses that cannot be changed. With empty boxes it needs two taps.
+- Empty boxes score nothing and stay open: they can be filled while comparing.
+- An answer has up to 20 characters: the most that fits a box in three lines on a small phone.
 - Each tap on an answer goes through the marks: match, pair, miss, none.
 - Marks and answers can be changed until the next round. A changed answer loses its mark.
+- The header shows the points of the whole game under the round, so a new round keeps the points of the previous ones
+  in sight. The box beside the marks shows the points of this round.
 - With the sound on, a drawn topic and the final score are read aloud in the language of the game, if the phone has a
   voice for it.
   Belarusian falls back to a Russian voice that reads Belarusian words.
