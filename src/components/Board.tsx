@@ -3,6 +3,7 @@ import {
   type Cell, COLUMN_BONUS, getDuplicates, getScore, isFilled, isFull, MAX_LENGTH, type Phase, ROW_BONUS
 } from "../game/game";
 import { useLocale } from "../locales";
+import { Icon } from "./Icon";
 
 interface Props {
   cells: Cell[];
@@ -11,17 +12,26 @@ interface Props {
   onWrite: (cell: number, text: string) => void;
 }
 
-/** A mark shows its points, so the score needs no other explanation. */
+/** A match and a pair show their points, so the score needs no other explanation. A miss is struck out. */
 export const MARK_STYLE = {
   match: { box: "bg-match text-ink", sign: "+1" },
   pair: { box: "bg-pair text-ink", sign: "+3" },
-  miss: { box: "bg-miss text-paper", sign: "✕" }
+  miss: { box: "bg-miss text-paper", sign: null }
 } as const;
 
 const CELL = "chunky relative flex min-h-0 min-w-0 items-center justify-center overflow-hidden px-1 pt-2";
 // The same text in a field and in a button: nothing moves between writing and marking.
-// 16px: iOS zooms the page when a smaller field gets focus.
-const TEXT = "w-full text-center text-xl max-[359px]:text-base short:text-lg leading-tight font-semibold tracking-tighter hyphens-auto whitespace-pre-wrap wrap-anywhere";
+const TEXT = "w-full text-center leading-tight font-semibold tracking-tighter hyphens-auto whitespace-pre-wrap wrap-anywhere";
+/** Letters in the longest word that still fits a box in the big font on a small phone. */
+const LONG_WORD = 8;
+/**
+ * A long word gets a smaller font instead of a break in the middle.
+ * 16px at the least: iOS zooms the page when a smaller field gets focus.
+ */
+const textSize = (text: string): string =>
+  text.split(/\s+/).some(word => [...word].length > LONG_WORD)
+    ? "text-base"
+    : "text-xl max-[359px]:text-base short:text-lg";
 
 const place = (cell: number): CSSProperties => ({ gridRow: Math.floor(cell / 3) + 1, gridColumn: (cell % 3) + 1 });
 
@@ -55,11 +65,15 @@ export function Board({ cells, phase, onTap, onWrite }: Props) {
             <label
               key={i}
               style={place(i)}
-              className={`${CELL} ${full ? "" : "cursor-text"} ${duplicates.has(i) ? "bg-miss text-paper" : "bg-paper text-ink"}`}
+              className={`${CELL} group ${full ? "" : "cursor-text"} ${duplicates.has(i) ? "bg-miss text-paper" : "bg-paper text-ink"}`}
             >
+              {/* An empty box that takes an answer shows a pencil until it gets focus. */}
+              {!full && !cell.text && (
+                <Icon name="edit" className="pointer-events-none absolute inset-0 m-auto size-8 opacity-20 group-focus-within:hidden" />
+              )}
               <span className="grid w-full">
                 {/* Gives the field the height of its text. */}
-                <span aria-hidden className={`${TEXT} invisible [grid-area:1/1]`}>{`${cell.text}​`}</span>
+                <span aria-hidden className={`${TEXT} ${textSize(cell.text)} invisible [grid-area:1/1]`}>{`${cell.text}​`}</span>
                 <textarea
                   aria-label={label}
                   aria-invalid={duplicates.has(i)}
@@ -70,7 +84,7 @@ export function Board({ cells, phase, onTap, onWrite }: Props) {
                   enterKeyHint="next"
                   autoCapitalize="off"
                   autoComplete="off"
-                  className={`${TEXT} resize-none overflow-hidden outline-none [grid-area:1/1]`}
+                  className={`${TEXT} ${textSize(cell.text)} resize-none overflow-hidden outline-none [grid-area:1/1]`}
                   onChange={e => onWrite(i, e.target.value.replaceAll("\n", " "))}
                   onKeyDown={onKeyDown}
                 />
@@ -92,25 +106,28 @@ export function Board({ cells, phase, onTap, onWrite }: Props) {
             }`}
             onClick={() => onTap(i)}
           >
-            {mark && <MarkSign sign={mark.sign} />}
-            <span className={TEXT}>{cell.text}</span>
+            {mark?.sign && <MarkSign sign={mark.sign} />}
+            {cell.mark === "miss" && <Strike />}
+            {/* Above the line, so the answer can still be read. */}
+            <span className={`${TEXT} ${textSize(cell.text)} relative`}>{cell.text}</span>
           </button>
         );
       })}
       {/* On the outer edges of the boxes, in the page margin: they take no space from the grid. */}
+      {/* The key changes when a bonus is earned, so it pops again. */}
       {ROW_BONUS.map((points, i) => (
         <Bonus
-          key={`row-${i}`}
+          key={`row-${i}-${score.rows[i]}`}
           points={points}
           earned={score.rows[i]!}
           label={t.board.row}
-          className="col-start-3 -mr-3 h-10 w-4 self-center justify-self-end rounded-l-lg border-r-0 text-xs"
+          className="col-start-3 -mr-2.5 h-10 w-4 self-center justify-self-end rounded-lg text-xs"
           style={{ gridRow: i + 1 }}
         />
       ))}
       {COLUMN_BONUS.map((points, i) => (
         <Bonus
-          key={`column-${i}`}
+          key={`column-${i}-${score.columns[i]}`}
           points={points}
           earned={score.columns[i]!}
           label={t.board.column}
@@ -119,6 +136,15 @@ export function Board({ cells, phase, onTap, onWrite }: Props) {
         />
       ))}
     </div>
+  );
+}
+
+/** A cross over the whole box: a small one in the corner looked like a button that deletes the answer. */
+export function Strike() {
+  return (
+    <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full opacity-60" viewBox="0 0 100 100" preserveAspectRatio="none">
+      <path d="M0 0 100 100M100 0 0 100" stroke="currentColor" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+    </svg>
   );
 }
 
@@ -145,7 +171,7 @@ function Bonus({ points, earned, label, className, style }: BonusProps) {
       aria-label={`${label}: ${points}${earned ? " ✓" : ""}`}
       style={style}
       className={`pointer-events-none z-10 grid place-items-center border-3 border-ink leading-none font-black transition-colors ${
-        earned ? "bg-pair text-ink" : "bg-bonus text-paper"
+        earned ? "motion-safe:animate-pop bg-pair text-ink" : "bg-bonus text-paper"
       } ${className}`}
     >
       {points}

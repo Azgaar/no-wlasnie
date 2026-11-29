@@ -15,8 +15,10 @@ export function RulesButton() {
           {close => (
             <>
               <ol className="my-4 max-h-[60dvh] list-decimal space-y-2 overflow-y-auto overscroll-contain pl-6 text-left text-base leading-snug font-medium">
-                {t.rules.steps.map(step => (
-                  <li key={step}>{step}</li>
+                {t.rules.steps.map(([title, text]) => (
+                  <li key={title}>
+                    <strong className="font-black">{title}.</strong> {text}
+                  </li>
                 ))}
               </ol>
               <Button tone="primary" className="w-full" onClick={close}>

@@ -6,7 +6,7 @@ import { Icon } from "../components/Icon";
 import { RoundTotal } from "../components/RoundTotal";
 import { TopicCard } from "../components/TopicCard";
 import {
-  ANSWERS, type Action, type Game, getDuplicates, getNewAnswers, getScore, isAllMarked, isUntouched, nextMark, ROUNDS
+  ANSWERS, type Action, type Game, getDuplicates, getNewAnswers, getScore, isAllMarked, isDone, isUntouched, nextMark, ROUNDS
 } from "../game/game";
 import { save } from "../game/storage";
 import { useLocale } from "../locales";
@@ -32,13 +32,14 @@ export function GameScreen({ game, dispatch, onNewGame }: Props) {
   const tap = (cell: number) => {
     const mark = nextMark(cells[cell]!.mark);
     dispatch({ type: "mark", cell, mark });
-    if (mark) void play(mark);
+    const marked = { ...game, cells: cells.map((c, i) => (i === cell ? { ...c, mark } : c)) };
+    // Heard by the table: the player is done and waits for the others. A miss is quiet.
+    if (isDone(marked) && !isDone(game)) void play("done");
+    else if (mark === "match" || mark === "pair") void play(mark);
   };
   const next = () => {
     save("topicOpen", false);
-    // Heard by the table: all answers are marked, so nobody marks anything after it.
     if (round === ROUNDS) void play("result");
-    else if (allMarked) void play("done");
     dispatch({ type: "next" });
   };
   // Unmarked answers become misses for the rest of the game, so a stray tap must not end the round.
@@ -86,11 +87,12 @@ export function GameScreen({ game, dispatch, onNewGame }: Props) {
         )}
         {phase === "mark" && (
           <>
-            <Button className="grid w-14 place-items-center" aria-label={t.board.edit} onClick={() => go("write")}>
+            <Button className="flex w-[4.5rem] shrink-0 flex-col items-center justify-center gap-0.5 px-0.5" onClick={() => go("write")}>
               <Icon name="edit" />
+              <span className="max-w-full truncate text-[10px] leading-none tracking-tight">{t.board.edit}</span>
             </Button>
-            <Button tone="primary" className="grow text-xl" onClick={allMarked ? next : tapNext}>
-              {armed ? t.tapAgain : round === ROUNDS ? t.board.finish : t.board.next}
+            <Button tone="primary" className="grow text-xl leading-tight max-[359px]:text-lg" onClick={allMarked ? next : tapNext}>
+              {armed ? t.board.unmarked : round === ROUNDS ? t.board.finish : t.board.next}
             </Button>
           </>
         )}

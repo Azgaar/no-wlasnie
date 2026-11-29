@@ -26,6 +26,8 @@ export function TopicCard() {
     setOpen(false);
   };
   const [armed, tap] = useArmed(drawTopic);
+  // The topic was read aloud already, so a stray tap must not change it.
+  const [anotherArmed, tapAnother] = useArmed(drawTopic);
 
   const topic = topics[deck.order[deck.position] ?? -1];
   if (!open || topic === undefined) {
@@ -41,7 +43,12 @@ export function TopicCard() {
   }
   return (
     <section className="chunky flex h-full w-full items-center bg-paper text-ink">
-      <button type="button" aria-label={t.topic.another} className="grid h-full w-11 shrink-0 place-items-center" onClick={drawTopic}>
+      <button
+        type="button"
+        aria-label={anotherArmed ? t.tapAgain : t.topic.another}
+        className={`grid h-full w-11 shrink-0 place-items-center rounded-l-[11px] ${anotherArmed ? "bg-main" : ""}`}
+        onClick={tapAnother}
+      >
         <Icon name="shuffle" />
       </button>
       <p aria-live="polite" className="line-clamp-2 grow text-center text-base leading-tight font-extrabold text-balance min-[23rem]:text-lg">

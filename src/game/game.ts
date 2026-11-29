@@ -7,12 +7,10 @@ export const MAX_LENGTH = 20;
 /** Bonus for each row, top to bottom, and each column, left to right. The center is the hot spot. */
 export const ROW_BONUS = [2, 3, 1] as const;
 export const COLUMN_BONUS = [1, 3, 2] as const;
-/** Players mark only a match or a pair. A miss is an answer left unmarked when its round ended. */
+/** A player marks a miss too, or leaves it to the game: an answer left unmarked when its round ended is a miss. */
 export const POINTS = { match: 1, pair: 3, miss: 0 } as const;
 
 export type Mark = keyof typeof POINTS;
-/** The marks a player gives. */
-export type Scored = Exclude<Mark, "miss">;
 
 export interface Cell {
   text: string;
@@ -59,11 +57,18 @@ export const isUntouched = (game: Game): boolean => game.round === 1 && !game.ce
 /** Answers of this round. */
 export const getNewAnswers = (cells: Cell[]): Cell[] => cells.filter(c => !c.locked && isFilled(c));
 
-/** All 3 answers of the round are written and marked, so the player ends the round for the table. */
-export const isAllMarked = (game: Game): boolean => {
+const scores = (cell: Cell): boolean => cell.mark === "match" || cell.mark === "pair";
+
+const isMarkedBy = (game: Game, marked: (cell: Cell) => boolean): boolean => {
   const answers = getNewAnswers(game.cells);
-  return answers.length === ANSWERS && answers.every(c => c.mark !== null);
+  return answers.length === ANSWERS && answers.every(marked);
 };
+
+/** All 3 answers of the round are written and marked, so no unmarked answer becomes a miss by surprise. */
+export const isAllMarked = (game: Game): boolean => isMarkedBy(game, c => c.mark !== null);
+
+/** All 3 answers of the round are matches or pairs: the player says “I’m done!” and waits for the others. */
+export const isDone = (game: Game): boolean => isMarkedBy(game, scores);
 
 /** A free box that takes no answer: the 3 answers of the round are written. */
 export const isFull = (cells: Cell[], cell: Cell): boolean =>
@@ -78,13 +83,9 @@ export function getDuplicates(cells: Cell[]): Set<number> {
   return new Set(texts.flatMap((text, i) => (text && texts.some((other, j) => j !== i && other === text) ? [i] : [])));
 }
 
-/** Each tap on an answer: no mark, match, pair, and again no mark. */
-export function nextMark(mark: Mark | null): Scored | null {
-  const order: (Scored | null)[] = [null, "match", "pair"];
-  return order[(order.indexOf(mark === "miss" ? null : mark) + 1) % order.length] ?? null;
-}
-
-const scores = (cell: Cell): boolean => cell.mark === "match" || cell.mark === "pair";
+/** Each tap on an answer: match, pair, miss, and again match. An answer once marked is not left unmarked. */
+export const MARKS: readonly Mark[] = ["match", "pair", "miss"];
+export const nextMark = (mark: Mark | null): Mark => MARKS[mark ? (MARKS.indexOf(mark) + 1) % MARKS.length : 0]!;
 
 export function getScore(cells: Cell[]): Score {
   const lines = [0, 1, 2];
@@ -120,7 +121,7 @@ export function reduce(game: Game, action: Action): Game {
       return game.phase === "write" ? { ...game, cells: write(game.cells, action.cell, action.text) } : game;
     case "mark": {
       const target = game.cells[action.cell];
-      if (game.phase !== "mark" || !target || !isFilled(target) || target.locked || action.mark === "miss") return game;
+      if (game.phase !== "mark" || !target || !isFilled(target) || target.locked) return game;
       return { ...game, cells: game.cells.map((c, i) => (i === action.cell ? { ...c, mark: action.mark } : c)) };
     }
     case "phase":
@@ -169,10 +170,10 @@ export function restoreGame(saved: unknown): Game {
     game.totals.length === (game.phase === "final" ? ROUNDS : game.round - 1) &&
     game.totals.every(total => isInteger(total, 0, 99));
   if (!valid) return newGame();
-  // Older versions had no locks, marked empty boxes as misses, and let players mark a miss.
+  // Older versions had no locks, and marked empty boxes as misses.
   const cells = game.cells.map((c): Cell => {
     const locked = isFilled(c) && c.locked === true;
-    return { text: c.text, mark: locked || (isFilled(c) && c.mark !== "miss") ? c.mark : null, locked };
+    return { text: c.text, mark: isFilled(c) ? c.mark : null, locked };
   });
   return { ...game, phase: (game.phase as string) === "score" ? "mark" : game.phase, cells };
 }

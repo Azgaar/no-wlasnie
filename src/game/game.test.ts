@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ANSWERS, type Action, type Cell, type Game, getDuplicates, getRoundGains, getScore, isAllMarked, isUntouched, type Mark,
+  ANSWERS, type Action, type Cell, type Game, getDuplicates, getRoundGains, getScore, isAllMarked, isDone, isUntouched, type Mark,
   MAX_LENGTH, newGame, nextMark, reduce, restoreGame, ROUNDS
 } from "./game";
 
@@ -9,7 +9,7 @@ const write = (cell: number, text: string): Action => ({ type: "write", cell, te
 /** The 3 answers of a round, in the first free boxes. */
 const fill = (): Action[] => Array.from({ length: ANSWERS }, (_, i) => write(i, `answer ${i}`));
 
-/** One letter per cell: m match, p pair, x miss, c cliché, - not marked. */
+/** One letter per cell: m match, p pair, x miss, - not marked. */
 const board = (marks: string): Cell[] =>
   [...marks.replace(/\s/g, "")].map((letter, i) => ({
     text: `answer ${i}`,
@@ -74,22 +74,27 @@ describe("marking", () => {
     expect(marked.cells[0]!.mark).toBe("match");
     // With empty boxes a player cannot end the round early.
     expect(isAllMarked(marked)).toBe(false);
+    expect(isDone(marked)).toBe(false);
     // The answers of earlier rounds do not count: they are locked.
     const earlier = board("mpm xxx ppp").map((c, i) => ({ ...c, locked: i >= ANSWERS }));
     expect(isAllMarked({ ...marked, cells: earlier })).toBe(true);
+    expect(isDone({ ...marked, cells: earlier })).toBe(true);
     expect(isAllMarked({ ...marked, cells: board("mpm xxx ppp") })).toBe(false);
-    // Players mark only matches and pairs: the game marks the misses.
-    expect(run(marked, { type: "mark", cell: 0, mark: "miss" })).toBe(marked);
+    // A miss marked by the player counts as marked, but does not end the round for the table.
+    const missed = board("mpx xxx ppp").map((c, i) => ({ ...c, locked: i >= ANSWERS }));
+    expect(isAllMarked({ ...marked, cells: missed })).toBe(true);
+    expect(isDone({ ...marked, cells: missed })).toBe(false);
+    expect(run(marked, { type: "mark", cell: 0, mark: "miss" }).cells[0]!.mark).toBe("miss");
     expect(run(marked, { type: "mark", cell: 0, mark: null }).cells[0]!.mark).toBeNull();
     expect(run(marked, write(1, "late")).cells[1]!.text).toBe("");
     expect(run(marked, { type: "phase", phase: "write" }, write(1, "late")).cells[1]!.text).toBe("late");
   });
 });
 
-it("taps go through the marks and back to none", () => {
+it("taps go through the marks and never back to none", () => {
   const marks: (Mark | null)[] = [null];
-  for (let i = 0; i < 3; i++) marks.push(nextMark(marks.at(-1)!));
-  expect(marks).toEqual([null, "match", "pair", null]);
+  for (let i = 0; i < 4; i++) marks.push(nextMark(marks.at(-1)!));
+  expect(marks).toEqual([null, "match", "pair", "miss", "match"]);
 });
 
 describe("empty boxes", () => {
@@ -189,9 +194,9 @@ describe("saved game", () => {
     expect(restoreGame(old)).toEqual(newGame());
   });
 
-  it("drops a miss that a player marked in an older version", () => {
-    const old = { ...newGame(), cells: newGame().cells.map((c, i) => (i ? c : { text: "a", mark: "miss", locked: false })) };
-    expect(restoreGame(old).cells[0]).toEqual({ text: "a", mark: null, locked: false });
+  it("keeps a miss that a player marked", () => {
+    const saved = { ...newGame(), cells: newGame().cells.map((c, i) => (i ? c : { text: "a", mark: "miss", locked: false })) };
+    expect(restoreGame(saved).cells[0]).toEqual({ text: "a", mark: "miss", locked: false });
   });
 
   it("goes back to comparing from the score phase of older versions", () => {

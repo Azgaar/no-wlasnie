@@ -16,7 +16,7 @@ export function ResultScreen({ game, onPlayAgain }: { game: Game; onPlayAgain: (
       <div className="flex h-16 shrink-0 items-stretch gap-2">
         <div className="flex grow flex-col justify-center text-left">
           <h1 className="text-2xl leading-tight font-black">{t.result.title}</h1>
-          <p className="text-lg">{gains}</p>
+          <p className="text-lg">{`${t.result.rounds}: ${gains}`}</p>
         </div>
         <p className="chunky grid w-24 place-items-center bg-main text-4xl leading-none font-black text-ink">{total}</p>
       </div>

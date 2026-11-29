@@ -12,6 +12,13 @@
   --color-pair: #4fd6b8;
   --color-miss: #744c70;
   --color-bonus: #744c70;
+  /* An earned bonus grows for a moment, so the jump of the score has a visible cause. */
+  --animate-pop: pop 0.6s ease-out;
+  @keyframes pop {
+    40% {
+      transform: scale(1.8);
+    }
+  }
 }
 
 /* Phone on its side: too short for the stacked game screen. */
