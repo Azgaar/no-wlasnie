@@ -1,7 +1,5 @@
 import { load, save } from '../game/storage';
-import type { Locale } from '../locales';
-import { type Cue, getLength, getTones, type Tone } from './cues';
-import { speak, stopSpeaking } from './speech';
+import { type Cue, getTones, type Tone } from './cues';
 
 const FADE = 0.008;
 /** A sound that could not start in time is dropped: late, it would be confusing. */
@@ -19,7 +17,6 @@ export function setSoundOn(on: boolean): void {
   // Stops what is playing now.
   void context?.close();
   context = undefined;
-  stopSpeaking();
 }
 
 function getContext(): AudioContext {
@@ -80,16 +77,4 @@ export async function play(cue: Cue): Promise<void> {
   } catch {
     // No Web Audio, or the browser refused.
   }
-}
-
-/** The final score, read aloud after its melody. Call from a tap handler. */
-export function announceScore(score: number, locale: Locale): void {
-  if (!soundOn) return;
-  void play('result');
-  speak(String(score), locale, getLength('result'));
-}
-
-/** Call from a tap handler. */
-export function announceTopic(topic: string, locale: Locale): void {
-  if (soundOn) speak(topic, locale);
 }

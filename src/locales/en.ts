@@ -8,7 +8,7 @@ export interface Dictionary {
   tapAgain: string;
   topic: Record<"draw" | "another" | "hide", string>;
   board: Record<
-    "points" | "row" | "column" | "duplicate" | "check" | "edit" | "endRound" | "done" | "back" | "next" | "finish",
+    "points" | "row" | "column" | "duplicate" | "check" | "edit" | "next" | "finish",
     string
   > & {
     round: (round: number, total: number) => string;
@@ -40,9 +40,6 @@ export const en: Dictionary = {
     duplicate: "You have the same answer twice",
     check: "Compare",
     edit: "Edit",
-    endRound: "End round",
-    done: "I’m done!",
-    back: "Back",
     next: "Next round",
     finish: "Final score"
   },
@@ -60,13 +57,13 @@ export const en: Dictionary = {
     close: "Got it",
     steps: [
       "For 4–12 players, best with 5–8. Score the most points in 3 rounds by writing what others write.",
-      "One player draws a topic and reads it aloud. Everyone secretly writes 3 answers in any free boxes. Do this with 3 topics, so that all 9 boxes are full. Tap twice to draw, and use the arrows for another topic.",
+      "Each round has one topic. One player draws it and reads it aloud. Everyone secretly writes 3 answers in any free boxes. After 3 rounds all 9 boxes are full. Tap twice to draw, and use the arrows for another topic.",
       "An answer has one or two words. Names can be longer. Do not write the same answer twice, even for another topic.",
-      "Take turns reading aloud one of your answers that has not been read yet. Everyone who wrote it, for any topic, raises a hand and taps it.",
-      "Two or more other players have it: a match. Exactly one has it: shout “No właśnie!” together and mark a pair. Nobody has it: a miss. An empty box scores nothing, and it can still be filled later.",
-      "Tap your answer: once for a match, twice for a pair, three times for a miss. A fourth tap clears it.",
-      "The round ends at once when someone has marked all 9 answers: “I’m done!” Answers without a mark score nothing.",
-      "A match gives 1 point and a pair gives 3. A row or column made only of matches and pairs also gives its bonus.",
+      "Take turns reading aloud one of your answers that has not been read yet. Everyone who wrote it raises a hand and taps it.",
+      "Two or more other players have it: a match. Exactly one has it: shout “No właśnie!” together and mark a pair. Nobody has it, or all other players have it (a cliché, too obvious): leave it unmarked. A box left empty scores nothing.",
+      "Tap your answer: once for a match, twice for a pair. A third tap clears it.",
+      "The round ends at once when someone has marked all 3 answers: “I’m done!” Answers left unmarked become misses. Answers and marks stay on the board for the next rounds and cannot be changed.",
+      "A match gives 1 point and a pair gives 3. A miss gives nothing. A row or column made only of matches and pairs also gives its bonus.",
       "Words with the same meaning match. A general and a specific word do not: “dog” is not “poodle”. The table decides in doubt.",
       "The player with the fewest points starts the next round. The most points after 3 rounds win."
     ]

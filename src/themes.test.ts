@@ -10,6 +10,16 @@ function luminance(color: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+/** Hue in degrees: 0 red, 60 yellow, 120 green, 180 cyan. */
+function hue(color: string): number {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255) as [number, number, number];
+  const max = Math.max(r, g, b);
+  const range = max - Math.min(r, g, b);
+  if (range === 0) return 0;
+  const sixth = max === r ? ((g - b) / range + 6) % 6 : max === g ? (b - r) / range + 2 : (r - g) / range + 4;
+  return sixth * 60;
+}
+
 function contrast(a: string, b: string): number {
   const [dark, light] = [luminance(a), luminance(b)].sort((x, y) => x - y) as [number, number];
   return (light + 0.05) / (dark + 0.05);
@@ -26,6 +36,13 @@ describe.each(Object.entries(THEMES) as [string, Theme][])("theme %s", (_key, th
 
   it("has a different color for each mark", () => {
     expect(new Set([theme.match, theme.pair, theme.miss, theme.paper]).size).toBe(4);
+  });
+
+  it("gives the marks the same meaning as every other theme: a yellow match and a green pair", () => {
+    expect(hue(theme.match)).toBeGreaterThanOrEqual(30);
+    expect(hue(theme.match)).toBeLessThanOrEqual(60);
+    expect(hue(theme.pair)).toBeGreaterThanOrEqual(90);
+    expect(hue(theme.pair)).toBeLessThanOrEqual(180);
   });
 });
 

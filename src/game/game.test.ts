@@ -1,18 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
-  type Action, type Cell, type Game, getDuplicates, getScore, isAllMarked, isUntouched, type Mark,
+  ANSWERS, type Action, type Cell, type Game, getDuplicates, getRoundGains, getScore, isAllMarked, isUntouched, type Mark,
   MAX_LENGTH, newGame, nextMark, reduce, restoreGame, ROUNDS
 } from "./game";
 
 const run = (game: Game, ...actions: Action[]) => actions.reduce(reduce, game);
 const write = (cell: number, text: string): Action => ({ type: "write", cell, text });
-const fill = (): Action[] => Array.from({ length: 9 }, (_, i) => write(i, `answer ${i}`));
+/** The 3 answers of a round, in the first free boxes. */
+const fill = (): Action[] => Array.from({ length: ANSWERS }, (_, i) => write(i, `answer ${i}`));
 
-/** One letter per cell: m match, p pair, x miss, - not marked. */
+/** One letter per cell: m match, p pair, x miss, c cliché, - not marked. */
 const board = (marks: string): Cell[] =>
   [...marks.replace(/\s/g, "")].map((letter, i) => ({
     text: `answer ${i}`,
-    mark: ({ m: "match", p: "pair", x: "miss" } as Record<string, Mark>)[letter] ?? null
+    mark: ({ m: "match", p: "pair", x: "miss" } as Record<string, Mark>)[letter] ?? null,
+    locked: false
   }));
 
 describe("score", () => {
@@ -21,6 +23,7 @@ describe("score", () => {
     ["one match", "m-- --- ---", 1],
     ["one pair", "-p- --- ---", 3],
     ["misses", "xxx xxx xxx", 0],
+    ["a miss breaks its lines: 8 + bonus 2 + 1 + 1 + 2", "mmm mxm mmm", 14],
     ["a row of matches: 3 + bonus 2", "mmm xxx xxx", 5],
     ["the middle row: 3 + bonus 3", "xxx mmm xxx", 6],
     ["the last row: 3 + bonus 1", "xxx xxx mmm", 4],
@@ -41,8 +44,8 @@ describe("score", () => {
 
 describe("writing", () => {
   it("finds the same answer in any case and spacing", () => {
-    const game = run(newGame(), write(0, "Ice  cream "), write(1, "ice cream"), write(2, "Ёлка"), write(3, "елка"), write(4, "x"));
-    expect([...getDuplicates(game.cells)]).toEqual([0, 1, 2, 3]);
+    const cells = ["Ice  cream ", "ice cream", "Ёлка", "елка", "x"].map((text): Cell => ({ text, mark: null, locked: false }));
+    expect([...getDuplicates(cells)]).toEqual([0, 1, 2, 3]);
     expect(getDuplicates(newGame().cells).size).toBe(0);
   });
 
@@ -71,7 +74,12 @@ describe("marking", () => {
     expect(marked.cells[0]!.mark).toBe("match");
     // With empty boxes a player cannot end the round early.
     expect(isAllMarked(marked)).toBe(false);
-    expect(isAllMarked({ ...marked, cells: board("mmm xxx ppp") })).toBe(true);
+    // The answers of earlier rounds do not count: they are locked.
+    const earlier = board("mpm xxx ppp").map((c, i) => ({ ...c, locked: i >= ANSWERS }));
+    expect(isAllMarked({ ...marked, cells: earlier })).toBe(true);
+    expect(isAllMarked({ ...marked, cells: board("mpm xxx ppp") })).toBe(false);
+    // Players mark only matches and pairs: the game marks the misses.
+    expect(run(marked, { type: "mark", cell: 0, mark: "miss" })).toBe(marked);
     expect(run(marked, { type: "mark", cell: 0, mark: null }).cells[0]!.mark).toBeNull();
     expect(run(marked, write(1, "late")).cells[1]!.text).toBe("");
     expect(run(marked, { type: "phase", phase: "write" }, write(1, "late")).cells[1]!.text).toBe("late");
@@ -80,8 +88,8 @@ describe("marking", () => {
 
 it("taps go through the marks and back to none", () => {
   const marks: (Mark | null)[] = [null];
-  for (let i = 0; i < 4; i++) marks.push(nextMark(marks.at(-1)!));
-  expect(marks).toEqual([null, "match", "pair", "miss", null]);
+  for (let i = 0; i < 3; i++) marks.push(nextMark(marks.at(-1)!));
+  expect(marks).toEqual([null, "match", "pair", null]);
 });
 
 describe("empty boxes", () => {
@@ -96,7 +104,7 @@ describe("empty boxes", () => {
   it("can be written later, and then marked", () => {
     const edited = run(compared, { type: "phase", phase: "write" }, write(1, "late"), { type: "phase", phase: "mark" },
       { type: "mark", cell: 1, mark: "pair" });
-    expect(edited.cells[1]).toEqual({ text: "late", mark: "pair" });
+    expect(edited.cells[1]).toEqual({ text: "late", mark: "pair", locked: false });
   });
 
   it("lose the miss of an older version when restored", () => {
@@ -109,39 +117,90 @@ describe("empty boxes", () => {
     expect(edited.cells[0]).toMatchObject({ text: "again", mark: null });
   });
 
-  it("are open again in the next round", () => {
-    const next = run(compared, { type: "phase", phase: "score" }, { type: "next" });
-    expect(next.cells.every(c => c.mark === null)).toBe(true);
+  it("can be filled in the next round", () => {
+    const next = run(compared, { type: "next" }, write(1, "next"));
+    expect(next.cells.slice(0, 2).map(c => c.text)).toEqual(["a", "next"]);
+  });
+});
+
+describe("answers of a round", () => {
+  it("are 3: the other free boxes take none", () => {
+    const game = run(newGame(), ...fill(), write(5, "fourth"));
+    expect(game.cells[5]!.text).toBe("");
+    // An answer can still be moved to another box.
+    expect(run(game, write(0, ""), write(5, "moved")).cells[5]!.text).toBe("moved");
+  });
+});
+
+describe("answers of earlier rounds", () => {
+  const second = run(newGame(), ...fill(), { type: "phase", phase: "mark" }, { type: "mark", cell: 0, mark: "pair" },
+    { type: "next" });
+
+  it("are locked with their marks, and as misses when not marked", () => {
+    expect(second.cells.slice(0, 4).map(c => [c.mark, c.locked])).toEqual([["pair", true], ["miss", true], ["miss", true], [null, false]]);
+  });
+
+  it("cannot be written or marked", () => {
+    const edited = run(second, write(0, "changed"), write(1, ""), { type: "phase", phase: "mark" },
+      { type: "mark", cell: 0, mark: null }, { type: "mark", cell: 1, mark: "match" });
+    expect(edited.cells.slice(0, 2)).toEqual(second.cells.slice(0, 2));
+  });
+
+  it("leave room for 3 new answers", () => {
+    const game = run(second, write(3, "a"), write(4, "b"), write(5, "c"), write(6, "d"));
+    expect(game.cells.slice(3, 7).map(c => c.text)).toEqual(["a", "b", "c", ""]);
   });
 });
 
 describe("rounds", () => {
-  const round = (mark: Mark): Action[] => [
-    ...fill(), { type: "phase", phase: "mark" }, { type: "mark", cell: 0, mark }, { type: "phase", phase: "score" }, { type: "next" }
+  const round = (cell: number, mark: Mark | null): Action[] => [
+    write(cell, `answer ${cell}`), { type: "phase", phase: "mark" }, { type: "mark", cell, mark },
+    { type: "next" }
   ];
 
-  it("play three and add up", () => {
-    const second = run(newGame(), ...round("pair"));
+  it("play three on one board", () => {
+    const second = run(newGame(), ...round(0, "pair"));
     expect(second).toMatchObject({ round: 2, phase: "write", totals: [3] });
-    expect(second.cells.every(c => c.text === "")).toBe(true);
-    const last = run(second, ...round("match"), ...round("miss"));
-    expect(last).toMatchObject({ round: ROUNDS, phase: "final", totals: [3, 1, 0] });
+    // The answers and marks of the earlier round stay.
+    expect(second.cells[0]).toEqual({ text: "answer 0", mark: "pair", locked: true });
+    const last = run(second, ...round(1, "match"), ...round(2, null));
+    expect(last.cells[2]).toEqual({ text: "answer 2", mark: "miss", locked: true });
+    expect(last).toMatchObject({ round: ROUNDS, phase: "final", totals: [3, 4, 4] });
+    expect(getRoundGains(last.totals)).toEqual([3, 1, 0]);
     expect(run(last, { type: "phase", phase: "mark" })).toBe(last);
     expect(run(last, { type: "new" })).toEqual(newGame());
   });
 
-  it("do not end from the board", () => expect(run(newGame(), { type: "next" }).round).toBe(1));
+  it("end only from comparing", () => {
+    expect(run(newGame(), { type: "next" }).round).toBe(1);
+    expect(run(newGame(), write(0, "a"), { type: "phase", phase: "mark" }, { type: "next" }).round).toBe(2);
+  });
 
   it("know an untouched game", () => {
     expect(isUntouched(newGame())).toBe(true);
     expect(isUntouched(run(newGame(), write(0, "a")))).toBe(false);
-    expect(isUntouched(run(newGame(), ...round("pair")))).toBe(false);
+    expect(isUntouched(run(newGame(), ...round(0, "pair")))).toBe(false);
   });
 });
 
 describe("saved game", () => {
+  it("gets the locks that older versions did not save", () => {
+    const old = { ...newGame(), cells: newGame().cells.map(({ text, mark }) => ({ text, mark })) };
+    expect(restoreGame(old)).toEqual(newGame());
+  });
+
+  it("drops a miss that a player marked in an older version", () => {
+    const old = { ...newGame(), cells: newGame().cells.map((c, i) => (i ? c : { text: "a", mark: "miss", locked: false })) };
+    expect(restoreGame(old).cells[0]).toEqual({ text: "a", mark: null, locked: false });
+  });
+
+  it("goes back to comparing from the score phase of older versions", () => {
+    const old = { ...newGame(), phase: "score" };
+    expect(restoreGame(old).phase).toBe("mark");
+  });
+
   it("is restored", () => {
-    const game = run(newGame(), ...fill(), { type: "phase", phase: "mark" }, { type: "mark", cell: 3, mark: "miss" });
+    const game = run(newGame(), ...fill(), { type: "phase", phase: "mark" }, { type: "mark", cell: 1, mark: "pair" });
     expect(restoreGame(JSON.parse(JSON.stringify(game)))).toEqual(game);
   });
 

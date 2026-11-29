@@ -1,26 +1,34 @@
 export const ROUNDS = 3;
 export const CELLS = 9;
+/** Each round has one topic and 3 answers, so the board is full after the last round. */
+export const ANSWERS = CELLS / ROUNDS;
 /** Characters in an answer: the longest that still fits a box on a small phone in three lines. */
 export const MAX_LENGTH = 20;
 /** Bonus for each row, top to bottom, and each column, left to right. The center is the hot spot. */
 export const ROW_BONUS = [2, 3, 1] as const;
 export const COLUMN_BONUS = [1, 3, 2] as const;
+/** Players mark only a match or a pair. A miss is an answer left unmarked when its round ended. */
 export const POINTS = { match: 1, pair: 3, miss: 0 } as const;
 
 export type Mark = keyof typeof POINTS;
+/** The marks a player gives. */
+export type Scored = Exclude<Mark, "miss">;
 
 export interface Cell {
   text: string;
   mark: Mark | null;
+  /** Written in an earlier round: compared already, so the answer and its mark stay as they are. */
+  locked: boolean;
 }
 
-export type Phase = "write" | "mark" | "score" | "final";
+/** Writing the answers of the round, comparing them, and the end of the game. */
+export type Phase = "write" | "mark" | "final";
 
 export interface Game {
   round: number;
   phase: Phase;
   cells: Cell[];
-  /** Totals of the finished rounds. */
+  /** Score of the board at the end of each finished round. The board is kept, so the last one is the game score. */
   totals: number[];
 }
 
@@ -36,11 +44,11 @@ export interface Score {
 export type Action =
   | { type: "write"; cell: number; text: string }
   | { type: "mark"; cell: number; mark: Mark | null }
-  | { type: "phase"; phase: "write" | "mark" | "score" }
+  | { type: "phase"; phase: "write" | "mark" }
   | { type: "next" }
   | { type: "new" };
 
-const emptyCells = (): Cell[] => Array.from({ length: CELLS }, () => ({ text: "", mark: null }));
+const emptyCells = (): Cell[] => Array.from({ length: CELLS }, () => ({ text: "", mark: null, locked: false }));
 
 export const newGame = (): Game => ({ round: 1, phase: "write", cells: emptyCells(), totals: [] });
 
@@ -48,8 +56,18 @@ export const isFilled = (cell: Cell): boolean => cell.text.trim() !== "";
 
 export const isUntouched = (game: Game): boolean => game.round === 1 && !game.cells.some(isFilled);
 
-/** All 9 answers are written and marked, so the player ends the round for the table. */
-export const isAllMarked = (game: Game): boolean => game.cells.every(c => isFilled(c) && c.mark !== null);
+/** Answers of this round. */
+export const getNewAnswers = (cells: Cell[]): Cell[] => cells.filter(c => !c.locked && isFilled(c));
+
+/** All 3 answers of the round are written and marked, so the player ends the round for the table. */
+export const isAllMarked = (game: Game): boolean => {
+  const answers = getNewAnswers(game.cells);
+  return answers.length === ANSWERS && answers.every(c => c.mark !== null);
+};
+
+/** A free box that takes no answer: the 3 answers of the round are written. */
+export const isFull = (cells: Cell[], cell: Cell): boolean =>
+  !cell.locked && !isFilled(cell) && getNewAnswers(cells).length >= ANSWERS;
 
 const normalize = (text: string): string =>
   text.trim().toLowerCase().replaceAll("ё", "е").replace(/\s+/g, " ");
@@ -60,10 +78,10 @@ export function getDuplicates(cells: Cell[]): Set<number> {
   return new Set(texts.flatMap((text, i) => (text && texts.some((other, j) => j !== i && other === text) ? [i] : [])));
 }
 
-/** Each tap on an answer: no mark, match, pair, miss, and again no mark. */
-export function nextMark(mark: Mark | null): Mark | null {
-  const order: (Mark | null)[] = [null, "match", "pair", "miss"];
-  return order[(order.indexOf(mark) + 1) % order.length] ?? null;
+/** Each tap on an answer: no mark, match, pair, and again no mark. */
+export function nextMark(mark: Mark | null): Scored | null {
+  const order: (Scored | null)[] = [null, "match", "pair"];
+  return order[(order.indexOf(mark === "miss" ? null : mark) + 1) % order.length] ?? null;
 }
 
 const scores = (cell: Cell): boolean => cell.mark === "match" || cell.mark === "pair";
@@ -86,12 +104,15 @@ const limit = (text: string): string => [...text].slice(0, MAX_LENGTH).join("");
 function write(cells: Cell[], index: number, input: string): Cell[] {
   const text = limit(input);
   return cells.map((cell, i) => {
-    if (i !== index) return cell;
+    if (i !== index || cell.locked || (isFull(cells, cell) && text.trim() !== "")) return cell;
     // A changed answer must be checked again.
     const mark = normalize(text) === normalize(cell.text) ? cell.mark : null;
-    return { text, mark };
+    return { ...cell, text, mark };
   });
 }
+
+/** Points that each round added to the board. */
+export const getRoundGains = (totals: number[]): number[] => totals.map((total, i) => total - (totals[i - 1] ?? 0));
 
 export function reduce(game: Game, action: Action): Game {
   switch (action.type) {
@@ -99,17 +120,19 @@ export function reduce(game: Game, action: Action): Game {
       return game.phase === "write" ? { ...game, cells: write(game.cells, action.cell, action.text) } : game;
     case "mark": {
       const target = game.cells[action.cell];
-      if (game.phase !== "mark" || !target || !isFilled(target)) return game;
+      if (game.phase !== "mark" || !target || !isFilled(target) || target.locked || action.mark === "miss") return game;
       return { ...game, cells: game.cells.map((c, i) => (i === action.cell ? { ...c, mark: action.mark } : c)) };
     }
     case "phase":
       // An empty box stays open: it scores nothing, and it can be written later.
       return game.phase === "final" ? game : { ...game, phase: action.phase };
     case "next": {
-      if (game.phase !== "score") return game;
+      if (game.phase !== "mark") return game;
       const totals = [...game.totals, getScore(game.cells).total];
-      if (game.round === ROUNDS) return { ...game, phase: "final", totals };
-      return { round: game.round + 1, phase: "write", cells: emptyCells(), totals };
+      // The board is kept: the answers of the round are locked, an unmarked one as a miss, and free boxes are filled next.
+      const cells = game.cells.map(c => (isFilled(c) ? { ...c, mark: c.mark ?? "miss", locked: true } : c));
+      if (game.round === ROUNDS) return { ...game, phase: "final", cells, totals };
+      return { ...game, round: game.round + 1, phase: "write", cells, totals };
     }
     case "new":
       return newGame();
@@ -125,7 +148,8 @@ function isCell(value: unknown): value is Cell {
     typeof cell === "object" &&
     cell !== null &&
     typeof cell.text === "string" &&
-    (cell.mark === null || Object.hasOwn(POINTS, cell.mark))
+    (cell.mark === null || Object.hasOwn(POINTS, cell.mark)) &&
+    (cell.locked === undefined || typeof cell.locked === "boolean")
   );
 }
 
@@ -136,6 +160,7 @@ export function restoreGame(saved: unknown): Game {
     typeof game === "object" &&
     game !== null &&
     isInteger(game.round, 1, ROUNDS) &&
+    // Older versions showed the score of the round in a phase of its own.
     ["write", "mark", "score", "final"].includes(game.phase) &&
     Array.isArray(game.cells) &&
     game.cells.length === CELLS &&
@@ -143,6 +168,11 @@ export function restoreGame(saved: unknown): Game {
     Array.isArray(game.totals) &&
     game.totals.length === (game.phase === "final" ? ROUNDS : game.round - 1) &&
     game.totals.every(total => isInteger(total, 0, 99));
-  // Older versions marked empty boxes as misses and locked them.
-  return valid ? { ...game, cells: game.cells.map(c => (isFilled(c) ? c : { ...c, mark: null })) } : newGame();
+  if (!valid) return newGame();
+  // Older versions had no locks, marked empty boxes as misses, and let players mark a miss.
+  const cells = game.cells.map((c): Cell => {
+    const locked = isFilled(c) && c.locked === true;
+    return { text: c.text, mark: locked || (isFilled(c) && c.mark !== "miss") ? c.mark : null, locked };
+  });
+  return { ...game, phase: (game.phase as string) === "score" ? "mark" : game.phase, cells };
 }

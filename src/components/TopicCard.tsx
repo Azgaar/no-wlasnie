@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { announceTopic } from "../audio/play";
 import { type Deck, draw, putBack, restoreDeck } from "../game/deck";
 import { load, save } from "../game/storage";
 import { useLocale } from "../locales";
@@ -8,7 +7,7 @@ import { Icon } from "./Icon";
 
 /** Any phone can draw. A stray tap draws nothing, and the card has the same size in every state. */
 export function TopicCard() {
-  const { t, topics, locale } = useLocale();
+  const { t, topics } = useLocale();
   const [deck, setDeck] = useState<Deck>(() => restoreDeck(load("deck"), topics.length));
   const [open, setOpen] = useState(() => load("topicOpen") === true);
 
@@ -18,7 +17,6 @@ export function TopicCard() {
     save("topicOpen", true);
     setDeck(next);
     setOpen(true);
-    announceTopic(topics[next.order[next.position]!]!, locale);
   };
   const hideTopic = () => {
     const next = putBack(deck);

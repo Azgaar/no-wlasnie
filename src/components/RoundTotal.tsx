@@ -2,8 +2,8 @@ import { POINTS, type Mark } from "../game/game";
 import { useLocale } from "../locales";
 import { MARK_STYLE } from "./Board";
 
-/** The meaning of the marks, and the points of this round so far. */
-export function RoundTotal({ total, final }: { total: number; final: boolean }) {
+/** The meaning of the marks, and the points of the board so far. */
+export function RoundTotal({ total }: { total: number }) {
   const { t } = useLocale();
   return (
     <div className="flex h-full items-stretch gap-2">
@@ -19,7 +19,7 @@ export function RoundTotal({ total, final }: { total: number; final: boolean }) 
       </ul>
       <p
         aria-label={`${t.board.points}: ${total}`}
-        className={`chunky grid w-24 place-items-center text-4xl leading-none font-black text-ink ${final ? "bg-main" : "bg-paper"}`}
+        className="chunky grid w-24 place-items-center bg-paper text-4xl leading-none font-black text-ink"
       >
         {total}
       </p>

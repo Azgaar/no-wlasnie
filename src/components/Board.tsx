@@ -1,6 +1,6 @@
 import { type CSSProperties, type KeyboardEvent, useRef } from "react";
 import {
-  type Cell, COLUMN_BONUS, getDuplicates, getScore, isFilled, MAX_LENGTH, type Phase, ROW_BONUS
+  type Cell, COLUMN_BONUS, getDuplicates, getScore, isFilled, isFull, MAX_LENGTH, type Phase, ROW_BONUS
 } from "../game/game";
 import { useLocale } from "../locales";
 
@@ -32,26 +32,30 @@ export function Board({ cells, phase, onTap, onWrite }: Props) {
   const score = getScore(cells);
 
   // Enter goes to the next empty box, or closes the keyboard.
-  const onKeyDown = (e: KeyboardEvent, index: number) => {
+  // Answers of earlier rounds are not fields, so the place in the list of fields is not the box number.
+  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
     e.preventDefault();
     const boxes = [...ref.current!.querySelectorAll("textarea")];
+    const index = boxes.indexOf(e.currentTarget);
     const order = [...boxes.slice(index + 1), ...boxes.slice(0, index)];
     const next = order.find(box => !box.disabled && box.value.trim() === "");
     if (next) next.focus();
-    else boxes[index]!.blur();
+    else e.currentTarget.blur();
   };
 
   return (
     <div ref={ref} className="grid h-full grid-cols-3 grid-rows-3 gap-x-2 gap-y-2.5">
       {cells.map((cell, i) => {
         const label = t.board.box(i + 1);
-        if (phase === "write") {
+        // Answers of earlier rounds keep their marks in every phase, and cannot be changed.
+        if (phase === "write" && !cell.locked) {
+          const full = isFull(cells, cell);
           return (
             <label
               key={i}
               style={place(i)}
-              className={`${CELL} cursor-text ${duplicates.has(i) ? "bg-miss text-paper" : "bg-paper text-ink"}`}
+              className={`${CELL} ${full ? "" : "cursor-text"} ${duplicates.has(i) ? "bg-miss text-paper" : "bg-paper text-ink"}`}
             >
               <span className="grid w-full">
                 {/* Gives the field the height of its text. */}
@@ -60,6 +64,7 @@ export function Board({ cells, phase, onTap, onWrite }: Props) {
                   aria-label={label}
                   aria-invalid={duplicates.has(i)}
                   value={cell.text}
+                  disabled={full}
                   rows={1}
                   maxLength={MAX_LENGTH}
                   enterKeyHint="next"
@@ -67,7 +72,7 @@ export function Board({ cells, phase, onTap, onWrite }: Props) {
                   autoComplete="off"
                   className={`${TEXT} resize-none overflow-hidden outline-none [grid-area:1/1]`}
                   onChange={e => onWrite(i, e.target.value.replaceAll("\n", " "))}
-                  onKeyDown={e => onKeyDown(e, i)}
+                  onKeyDown={onKeyDown}
                 />
               </span>
             </label>
@@ -80,8 +85,11 @@ export function Board({ cells, phase, onTap, onWrite }: Props) {
             type="button"
             style={place(i)}
             aria-label={`${cell.text || label}${cell.mark ? `: ${t.marks[cell.mark]}` : ""}`}
-            disabled={phase !== "mark" || !isFilled(cell)}
-            className={`${CELL} touch-manipulation ${mark ? mark.box : "bg-paper text-ink"}`}
+            disabled={phase !== "mark" || !isFilled(cell) || cell.locked}
+            className={`${CELL} touch-manipulation ${mark ? mark.box : "bg-paper text-ink"} ${
+              // The answers being compared stand out from the locked and the free boxes.
+              phase === "mark" && !cell.locked && isFilled(cell) ? "outline-3 outline-offset-2 outline-on-ground" : ""
+            }`}
             onClick={() => onTap(i)}
           >
             {mark && <MarkSign sign={mark.sign} />}

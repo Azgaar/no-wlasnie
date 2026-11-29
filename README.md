@@ -7,19 +7,21 @@ No server and no sync. It is a static PWA and works offline after the first visi
 
 Score the most points in 3 rounds by writing what others write.
 
-1. One player draws a topic and reads it aloud. Everyone secretly writes 3 answers in any free boxes.
-   After 3 topics all 9 boxes are full. Any phone can draw; the table decides whose turn it is.
+1. Each round has one topic. One player draws it and reads it aloud. Everyone secretly writes 3 answers in any free
+   boxes. After 3 rounds all 9 boxes are full. Any phone can draw; the table decides whose turn it is.
 2. An answer has one or two words. Names can be longer. No answer is written twice.
-3. Players take turns reading aloud one of their answers that has not been read yet. Everyone who has it marks it:
+3. Players take turns reading aloud one of their answers of the round that has not been read yet. Everyone who has it marks it:
    - **Match**: two or more other players have it.
    - **Pair**: exactly one other player has it. Both shout “No właśnie!”
-   - **Miss**: nobody else has it.
-4. The round ends at once when someone has marked all 9 answers. Answers without a mark score nothing.
+   - Nobody else has it, or all other players have it (a cliché, too obvious): it stays unmarked.
+4. The round ends at once when someone has marked all 3 answers. Answers left unmarked become misses.
+   Answers and marks stay on the board for the next rounds and cannot be changed. Bonuses build up over the game.
 5. The player with the fewest points starts the next round. The most points after 3 rounds win.
 
 | Scored                                | Points |
 | :------------------------------------ | -----: |
 | Match                                 |      1 |
+| Miss                                  |      0 |
 | Pair                                  |      3 |
 | Row of matches and pairs, from top    |  2 3 1 |
 | Column of matches and pairs, from left|  1 3 2 |
@@ -34,16 +36,18 @@ Words with the same meaning match. A general and a specific word do not. The tab
 - Each phone shuffles the topics and repeats none until all were shown. Two phones can draw the same topic: skip it.
 - A topic is drawn with two taps, so a stray tap draws nothing. The arrows change it, and the eye hides it: the
   next draw shows it again.
-- Empty boxes score nothing and stay open: they can be filled while comparing.
+- Empty boxes score nothing and stay open while comparing. When 3 answers of the round are written, the other free
+  boxes take none.
 - An answer has up to 20 characters: the most that fits a box in three lines on a small phone.
-- Each tap on an answer goes through the marks: match, pair, miss, none.
-- Marks and answers can be changed until the next round. A changed answer loses its mark.
-- The header shows the points of the whole game under the round, so a new round keeps the points of the previous ones
-  in sight. The box beside the marks shows the points of this round.
-- With the sound on, a drawn topic and the final score are read aloud in the language of the game, if the phone has a
-  voice for it.
-  Belarusian falls back to a Russian voice that reads Belarusian words.
-  English has preferred voices, because browsers choose a joke voice on Apple devices.
+- Each tap on an answer goes through the marks: match, pair, none. Players never mark a miss: the game does it.
+- While comparing, the answers of the round have an outline. The main button goes to the next round. With unmarked
+  answers it needs two taps, because they become misses for the rest of the game.
+- A cliché is not a match: the answer everyone writes is left unmarked, so it scores nothing and breaks its row and
+  column. The best answer is common, but not too common.
+- Marks and answers of the round can be changed until the next round. A changed answer loses its mark.
+- A box is either open and white, or locked as a match, a pair or a miss. A new round locks the answers of the earlier
+  round, an unmarked one as a miss, and keeps them for the rest of the game. The header shows the points of the board
+  under the round. The final screen shows what each round added.
 - The screen stays on, where the browser allows it.
 - The service worker downloads a new version in the background. It is used only before and after a game.
 
@@ -64,7 +68,7 @@ The workflow passes `/<repo-name>/` as `BASE_PATH`; `vite.config.ts` reads it.
 - `src/game` — pure rules: board, score, deck, storage, tests
 - `src/locales` — typed dictionaries (English, Polish, Belarusian, Russian, Ukrainian) and locale context
 - `src/data` — topics per locale
-- `src/audio` — sounds, Web Audio playback and speech
+- `src/audio` — sounds and Web Audio playback
 - `src/components`, `src/screens` — UI
 
 ## Topics
@@ -73,6 +77,10 @@ Plain lists, up to 50 characters each. All languages have the same topics in the
 keeps the drawn card. Tests check the number of topics.
 
 A good topic is broad enough for different answers and narrow enough for them to overlap.
+
+The last topics are about the table: the players on the left, on the right and opposite, the player reading the topic,
+the host, the oldest and the youngest, and all of us. Each player has a different neighbour, so those answers overlap
+less; the ones about a single player and "who here" topics, answered with names, overlap more.
 
 ## Add a language
 

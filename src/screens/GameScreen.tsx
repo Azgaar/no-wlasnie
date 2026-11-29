@@ -1,4 +1,4 @@
-import { announceScore, play } from "../audio/play";
+import { play } from "../audio/play";
 import { Board } from "../components/Board";
 import { Button } from "../components/Button";
 import { Header } from "../components/Header";
@@ -6,10 +6,11 @@ import { Icon } from "../components/Icon";
 import { RoundTotal } from "../components/RoundTotal";
 import { TopicCard } from "../components/TopicCard";
 import {
-  type Action, CELLS, type Game, getDuplicates, getScore, isAllMarked, isFilled, isUntouched, nextMark, ROUNDS
+  ANSWERS, type Action, type Game, getDuplicates, getNewAnswers, getScore, isAllMarked, isUntouched, nextMark, ROUNDS
 } from "../game/game";
 import { save } from "../game/storage";
 import { useLocale } from "../locales";
+import { useArmed } from "../useArmed";
 
 interface Props {
   game: Game;
@@ -19,31 +20,29 @@ interface Props {
 
 /** Four slots of a fixed size in every phase: header, topic or total, board, actions. Nothing moves. */
 export function GameScreen({ game, dispatch, onNewGame }: Props) {
-  const { t, locale } = useLocale();
+  const { t } = useLocale();
   const { round, phase, cells } = game;
-  const filled = cells.filter(isFilled).length;
+  const filled = getNewAnswers(cells).length;
   const duplicates = getDuplicates(cells).size > 0;
   const allMarked = isAllMarked(game);
-  const roundTotal = getScore(cells).total;
-  // Points of the finished rounds stay in sight, so a new round does not look like a new game.
-  const gameTotal = game.totals.reduce((sum, n) => sum + n, roundTotal);
+  // The board is kept for the whole game, so its score is the score of the game.
+  const total = getScore(cells).total;
 
-  const go = (next: "write" | "mark" | "score") => dispatch({ type: "phase", phase: next });
+  const go = (next: "write" | "mark") => dispatch({ type: "phase", phase: next });
   const tap = (cell: number) => {
     const mark = nextMark(cells[cell]!.mark);
     dispatch({ type: "mark", cell, mark });
     if (mark) void play(mark);
   };
-  const endRound = () => {
-    // Heard by the table: nobody marks anything after it.
-    if (allMarked) void play("done");
-    go("score");
-  };
   const next = () => {
     save("topicOpen", false);
-    if (round === ROUNDS) announceScore(gameTotal, locale);
+    // Heard by the table: all answers are marked, so nobody marks anything after it.
+    if (round === ROUNDS) void play("result");
+    else if (allMarked) void play("done");
     dispatch({ type: "next" });
   };
+  // Unmarked answers become misses for the rest of the game, so a stray tap must not end the round.
+  const [armed, tapNext] = useArmed(next);
 
   return (
     <main className="mx-auto flex h-svh min-h-110 max-w-xl flex-col gap-2 px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] short:grid short:min-h-0 short:max-w-5xl short:grid-cols-2 short:grid-rows-[auto_4rem_1fr] short:gap-x-4 short:pt-2">
@@ -54,10 +53,10 @@ export function GameScreen({ game, dispatch, onNewGame }: Props) {
           </span>
           <span
             role="img"
-            aria-label={`${t.board.points}: ${gameTotal}`}
-            className="min-w-8 rounded-md border-2 border-ink bg-main px-1 text-center text-sm leading-5 font-black text-ink"
+            aria-label={`${t.board.points}: ${total}`}
+            className="min-w-8 rounded-md border-2 border-ink bg-paper px-1 text-center text-sm leading-5 font-black text-ink"
           >
-            {gameTotal}
+            {total}
           </span>
         </span>
       </Header>
@@ -66,7 +65,7 @@ export function GameScreen({ game, dispatch, onNewGame }: Props) {
         {phase === "write" ? (
           <TopicCard key={round} />
         ) : (
-          <RoundTotal total={roundTotal} final={phase === "score"} />
+          <RoundTotal total={total} />
         )}
       </div>
 
@@ -77,12 +76,12 @@ export function GameScreen({ game, dispatch, onNewGame }: Props) {
       <div className="flex h-14 shrink-0 gap-2 *:h-full short:self-end">
         {phase === "write" && (
           <Button
-            tone={filled === CELLS && !duplicates ? "primary" : "paper"}
+            tone={filled === ANSWERS && !duplicates ? "primary" : "paper"}
             className="grow text-xl"
             disabled={filled === 0}
             onClick={() => go("mark")}
           >
-            {`${t.board.check} ${filled}/${CELLS}`}
+            {`${t.board.check} ${filled}/${ANSWERS}`}
           </Button>
         )}
         {phase === "mark" && (
@@ -90,18 +89,8 @@ export function GameScreen({ game, dispatch, onNewGame }: Props) {
             <Button className="grid w-14 place-items-center" aria-label={t.board.edit} onClick={() => go("write")}>
               <Icon name="edit" />
             </Button>
-            <Button tone={allMarked ? "primary" : "paper"} className="grow text-xl" onClick={endRound}>
-              {allMarked ? t.board.done : t.board.endRound}
-            </Button>
-          </>
-        )}
-        {phase === "score" && (
-          <>
-            <Button className="grid w-14 place-items-center" aria-label={t.board.back} onClick={() => go("mark")}>
-              <Icon name="back" />
-            </Button>
-            <Button tone="primary" className="grow text-xl" onClick={next}>
-              {round === ROUNDS ? t.board.finish : t.board.next}
+            <Button tone="primary" className="grow text-xl" onClick={allMarked ? next : tapNext}>
+              {armed ? t.tapAgain : round === ROUNDS ? t.board.finish : t.board.next}
             </Button>
           </>
         )}
